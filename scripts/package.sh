@@ -48,9 +48,8 @@ trap 'echo >&2; echo "FAILED (${BASH_SOURCE[0]:-$0} line $LINENO)." >&2; pause_i
 
 CERT_NAME="Fewfre's A801 Tools"
 APP_XML="application.xml"
-APP_XML_FOR_APK="application-android-window-content.xml"
 APP_DIR="bin"
-APP_SWF="bin/Fewfre's A801 Tools.swf"
+APP_SWF="$APP_DIR/Fewfre's A801 Tools.swf"
 AIR_PATH="air"
 AIR_NAME="A801Tools"
 
@@ -120,15 +119,6 @@ require_pass() {
 # Commands
 ########################################
 
-check_app_ids() {
-	local main_id apk_id
-	# `|| true` so a missing id reaches the checks below instead of tripping pipefail
-	main_id="$(grep -o '<id>[^<]*</id>' "$APP_XML" | head -n 1 || true)"
-	apk_id="$(grep -o '<id>[^<]*</id>' "$APP_XML_FOR_APK" | head -n 1 || true)"
-	[ -n "$main_id" ] || fail "No <id> found in $APP_XML"
-	[ "$main_id" = "$apk_id" ] || fail "App id in $APP_XML ($main_id) doesn't match $APP_XML_FOR_APK ($apk_id)"
-}
-
 package_targets() {
 	local do_air=0 do_bundle=0 do_dmg=0 do_apk=0 target
 	if [ "$#" -eq 0 ]; then
@@ -154,7 +144,6 @@ package_targets() {
 
 	local air_file="$AIR_PATH/$AIR_NAME.air"
 	[ -f "$APP_SWF" ] || fail "$APP_SWF not found - compile the project first"
-	check_app_ids
 
 	# Bundling on its own reuses the existing .air, so make sure it isn't older than the swf
 	if [ "$do_bundle" = "1" ] && [ "$do_air" = "0" ]; then
@@ -193,10 +182,10 @@ package_targets() {
 	fi
 
 	if [ "$do_apk" = "1" ]; then
-		# The apk descriptor needs an explicit bin/ in front of the swf path
+		# Same files as the .air, picked explicitly so bin/'s readme files stay out of the apk
 		echo
 		echo "Packaging $AIR_PATH/$AIR_NAME.apk..."
-		"$ADT" -package -target apk "${signing_args[@]}" "$AIR_PATH/$AIR_NAME.apk" "$APP_XML_FOR_APK" "$APP_SWF" meta
+		"$ADT" -package -target apk "${signing_args[@]}" "$AIR_PATH/$AIR_NAME.apk" "$APP_XML" -C "$APP_DIR" "${APP_SWF##*/}" meta
 	fi
 
 	# Last, so a Mac-only signing problem can't stop the other targets from being built
