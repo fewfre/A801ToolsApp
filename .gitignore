@@ -7,5 +7,3 @@ TODO.md
 # Signing keys and local SDKs - never commit
 *.p12
 airsdk/
-# Old build scripts folder (local copies may still hold the cert password)
-bat/

@@ -15,6 +15,5 @@ The native bundle is always for the OS you package on, so Mac builds have to be 
 ### Mac dmg
 The `dmg` target code-signs the `.app` and wraps it in a `.dmg` with a drag-to-Applications layout (background image in `scripts/mac/`, GIMP source alongside). It needs:
 - `create-dmg` - `brew install create-dmg`
-- `codesign` - Xcode command line tools (`xcode-select --install`)
-- A code-signing identity in your keychain ([setup guide](https://www.simplified.guide/macos/keychain-cert-code-signing-create)), with its name or SHA-1 hash set as `MAC_SIGN_IDENTITY` in `scripts/setup.local.sh` (the hash avoids ambiguous names - see `scripts/setup.example.sh`)
-- Permission for your terminal (or IDE) to control Finder, which `create-dmg` uses to lay out the window. macOS asks on the first run; if it was denied, allow it under System Settings › Privacy & Security › Automation. Where nobody can answer the prompt, `create-dmg --skip-jenkins` skips the layout step.
+- A code-signing identity in your keychain ([setup guide](https://www.simplified.guide/macos/keychain-cert-code-signing-create)), with its SHA-1 hash set as `MAC_SIGN_IDENTITY` in `scripts/setup.local.sh`
+- Permission to control Finder (macOS asks on the first run; otherwise see System Settings › Privacy & Security › Automation)

@@ -72,9 +72,6 @@ MAC_SIGN_IDENTITY=""
 # (eval rather than `source <(...)`, which doesn't work in the Mac's bash 3.2)
 eval "$(tr -d '\r' < "$SETUP_FILE")"
 
-# These feed `rm -rf` paths below, so make sure the setup file didn't blank them
-[ -n "$AIR_PATH" ] && [ -n "$AIR_NAME" ] || fail "AIR_PATH and AIR_NAME must not be empty"
-
 # Use FlashDevelop's SDK path if run from FD
 if [ -n "${FD_CUR_SDK:-}" ] && [ -d "$FD_CUR_SDK" ]; then
 	FLEX_SDK="$FD_CUR_SDK"
@@ -165,7 +162,7 @@ package_targets() {
 		[ ! "$APP_SWF" -nt "$air_file" ] || fail "$air_file is older than $APP_SWF - run: scripts/package.sh package air bundle"
 	fi
 
-	# Check everything the dmg step needs up front, so it doesn't fail after the other targets are built
+	# Quick dmg checks before anything is built
 	if [ "$do_dmg" = "1" ]; then
 		[ "$IS_MAC" = "1" ] || fail "The dmg target only works on a Mac"
 		dmg_check "$do_bundle"
@@ -175,23 +172,15 @@ package_targets() {
 	local signing_args=()
 	if [ "$do_air" = "1" ] || [ "$do_apk" = "1" ]; then
 		[ -f "$CERT_FILE" ] || fail "Certificate not found: $CERT_FILE - create one with: scripts/package.sh cert"
-		signing_args=(-storetype pkcs12 -keystore "$CERT_FILE")
-		# With no stored password, adt asks for it itself, so it never shows up in the process list
-		if [ -n "$CERT_PASS" ]; then signing_args+=(-storepass "$CERT_PASS"); fi
-	fi
-
-	# Java (adt) can't read a password from Git Bash's own terminal (mintty), so run it through
-	# winpty there when adt has to ask. build.bat runs in a normal console and doesn't need it.
-	local adt_cmd=("$ADT")
-	if [ -z "$CERT_PASS" ] && [ "$IS_WINDOWS" = "1" ] && [ "${TERM_PROGRAM:-}" = "mintty" ] && [ -t 0 ] && command -v winpty >/dev/null; then
-		adt_cmd=(winpty "$ADT")
+		require_pass
+		signing_args=(-storetype pkcs12 -keystore "$CERT_FILE" -storepass "$CERT_PASS")
 	fi
 	mkdir -p "$AIR_PATH"
 
 	if [ "$do_air" = "1" ]; then
 		echo
 		echo "Packaging $air_file using certificate $CERT_FILE..."
-		"${adt_cmd[@]}" -package -tsa none "${signing_args[@]}" "$air_file" "$APP_XML" -C "$APP_DIR" .
+		"$ADT" -package -tsa none "${signing_args[@]}" "$air_file" "$APP_XML" -C "$APP_DIR" .
 	fi
 
 	if [ "$do_bundle" = "1" ]; then
@@ -207,7 +196,7 @@ package_targets() {
 		# The apk descriptor needs an explicit bin/ in front of the swf path
 		echo
 		echo "Packaging $AIR_PATH/$AIR_NAME.apk..."
-		"${adt_cmd[@]}" -package -target apk "${signing_args[@]}" "$AIR_PATH/$AIR_NAME.apk" "$APP_XML_FOR_APK" "$APP_SWF" meta
+		"$ADT" -package -target apk "${signing_args[@]}" "$AIR_PATH/$AIR_NAME.apk" "$APP_XML_FOR_APK" "$APP_SWF" meta
 	fi
 
 	# Last, so a Mac-only signing problem can't stop the other targets from being built
