@@ -1,7 +1,11 @@
 .vscode
 bin/*.swf
-bat/SetupApp.bat
-bat/SetupSDK.bat
+scripts/setup.local.sh
 air/
 obj/
 TODO.md
+# Signing keys and local SDKs - never commit
+*.p12
+airsdk/
+# Old build scripts folder (local copies may still hold the cert password)
+bat/

@@ -87,7 +87,7 @@
   <options>
     <option showHiddenPaths="False" />
     <option testMovie="Custom" />
-    <option testMovieCommand="bat\RunApp.bat" />
+    <option testMovieCommand="build.bat run" />
   </options>
   <!-- Plugin storage -->
   <storage />
