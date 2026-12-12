@@ -3,8 +3,9 @@
 #
 # Usage:
 #   scripts/package.sh [package] [air] [bundle] [apk] [dmg]
-#                                                       Package (default: air, bundle and apk, plus dmg
-#                                                       on a Mac once MAC_SIGN_IDENTITY is set)
+#                                                       Package (default: air, bundle and apk on Windows;
+#                                                       air, bundle and dmg on a Mac, the dmg once
+#                                                       MAC_SIGN_IDENTITY is set)
 #   scripts/package.sh run                              Run the app with the AIR Debug Launcher
 #   scripts/package.sh cert                             Create a new self-signed certificate
 #
@@ -123,8 +124,10 @@ package_targets() {
 	local do_air=0 do_bundle=0 do_dmg=0 do_apk=0 target
 	if [ "$#" -eq 0 ]; then
 		do_air=1; do_bundle=1; do_apk=1
-		# The dmg needs a signing identity, so only include it by default once one is set up
 		if [ "$IS_MAC" = "1" ]; then
+			# The apk is built on Windows; ask for it by name to build it on a Mac
+			do_apk=0
+			# The dmg needs a signing identity, so only include it by default once one is set up
 			if [ -n "$MAC_SIGN_IDENTITY" ]; then
 				do_dmg=1
 			else
