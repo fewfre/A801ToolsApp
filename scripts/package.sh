@@ -148,21 +148,15 @@ package_targets() {
 	local air_file="$AIR_PATH/$AIR_NAME.air"
 	[ -f "$APP_SWF" ] || fail "$APP_SWF not found - compile the project first"
 
-	# Bundling on its own reuses the existing .air, so make sure it isn't older than the swf
-	if [ "$do_bundle" = "1" ] && [ "$do_air" = "0" ]; then
-		[ -f "$air_file" ] || fail "$air_file not found - run: scripts/package.sh package air bundle"
-		[ ! "$APP_SWF" -nt "$air_file" ] || fail "$air_file is older than $APP_SWF - run: scripts/package.sh package air bundle"
-	fi
-
 	# Quick dmg checks before anything is built
 	if [ "$do_dmg" = "1" ]; then
 		[ "$IS_MAC" = "1" ] || fail "The dmg target only works on a Mac"
 		dmg_check "$do_bundle"
 	fi
 
-	# Only air and apk are signed; bundle just wraps the already-signed .air
+	# Only the dmg skips this; it signs with the Mac identity instead
 	local signing_args=()
-	if [ "$do_air" = "1" ] || [ "$do_apk" = "1" ]; then
+	if [ "$do_air" = "1" ] || [ "$do_bundle" = "1" ] || [ "$do_apk" = "1" ]; then
 		[ -f "$CERT_FILE" ] || fail "Certificate not found: $CERT_FILE - create one with: scripts/package.sh cert"
 		require_pass
 		signing_args=(-storetype pkcs12 -keystore "$CERT_FILE" -storepass "$CERT_PASS")
@@ -181,7 +175,9 @@ package_targets() {
 		echo "Packaging bundle $BUNDLE_PATH..."
 		# Clear the previous bundle (build output) so adt doesn't fail on an existing folder
 		rm -rf "${BUNDLE_PATH:?}"
-		"$ADT" -package -target bundle "$BUNDLE_PATH" "$air_file"
+		# Built from the app files rather than the .air: AIR SDK 51.5.1 crashes bundling an .air
+		# on Windows (NullPointerException in WinBundlePackager)
+		"$ADT" -package -tsa none "${signing_args[@]}" -target bundle "$BUNDLE_PATH" "$APP_XML" -C "$APP_DIR" .
 	fi
 
 	if [ "$do_apk" = "1" ]; then

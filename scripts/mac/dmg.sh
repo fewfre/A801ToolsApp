@@ -18,8 +18,8 @@ dmg_check() {
 
 	# A dmg on its own reuses the existing bundle, so make sure it isn't older than the swf
 	if [ "$building_bundle" = "0" ]; then
-		[ -d "$BUNDLE_PATH" ] || fail "$BUNDLE_PATH not found - run: scripts/package.sh package air bundle dmg"
-		[ ! "$APP_SWF" -nt "$BUNDLE_PATH" ] || fail "$BUNDLE_PATH is older than $APP_SWF - run: scripts/package.sh package air bundle dmg"
+		[ -d "$BUNDLE_PATH" ] || fail "$BUNDLE_PATH not found - run: scripts/package.sh package bundle dmg"
+		[ ! "$APP_SWF" -nt "$BUNDLE_PATH" ] || fail "$BUNDLE_PATH is older than $APP_SWF - run: scripts/package.sh package bundle dmg"
 	fi
 }
 
