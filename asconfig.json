@@ -7,17 +7,11 @@
 		"default-frame-rate": 30,
 		"default-background-color": "#FFFFFF",
 		"default-size": { "width": 900, "height": 425 },
-		"target-player": "3.0",
-		"accessible": false,
 		"advanced-telemetry": false,
-		"benchmark": false,
 		"optimize": true,
 		"omit-trace-statements": true,
-		"show-unused-type-selector-warnings": true,
 		"use-network": true,
-		"use-resource-bundle-metadata": true,
-		"verbose-stacktraces": false,
-		"static-link-runtime-shared-libraries": true
+		"verbose-stacktraces": false
 	},
 	"files": [
 		"src/AppMain.as"

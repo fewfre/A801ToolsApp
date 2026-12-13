@@ -1,0 +1,23 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			// asconfig.json names an application descriptor, so this runs in the AIR Debug Launcher (ADL), not Flash Player;
+			// trace output shows in the Debug Console
+			"type": "swf",
+			"request": "launch",
+			"name": "Build and Debug AIR App",
+			"preLaunchTask": "ActionScript: compile debug - asconfig.json"
+		},
+		{
+			// Same, but ADL simulates a phone (screen size / DPI and the mobile profile) to check the Android layout
+			"type": "swf",
+			"request": "launch",
+			"name": "Build and Debug AIR App (Android simulation)",
+			"profile": "mobileDevice",
+			"screensize": "NexusOne",
+			"screenDPI": 252,
+			"preLaunchTask": "ActionScript: compile debug - asconfig.json"
+		}
+	]
+}

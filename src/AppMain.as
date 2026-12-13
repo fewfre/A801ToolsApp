@@ -1,12 +1,10 @@
 package
 {
-	import flash.desktop.NativeApplication;
 	import flash.display.*;
 	import flash.events.*;
 	import flash.net.*;
 	import flash.system.*;
 	import flash.utils.*;
-	import flash.utils.setTimeout;
 	
 	import flash.text.TextField;
 	import flash.text.TextFormat;
@@ -142,7 +140,7 @@ package
 				swfLoader.addEventListener(IOErrorEvent.IO_ERROR, tOnError);
 				swfLoader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, tOnError);
 				var tRequest:URLRequest = new URLRequest(URL + "?d=" + _getCacheBreak(pTries));
-				if (NativeApplication.nativeApplication) tRequest.data = new URLVariables("cache=no+cache");
+				tRequest.data = new URLVariables("cache=no+cache");
 				tRequest.requestHeaders.push(new URLRequestHeader("pragma", "no-cache"));
 				// Without this a server that never answers keeps the attempt open (no failure, so no retry or fallback) for the OS timeout
 				tRequest.idleTimeout = REQUEST_IDLE_TIMEOUT_MS;

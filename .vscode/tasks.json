@@ -1,0 +1,42 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			// Default build (Ctrl+Shift+B), and what F5 runs before launching (see launch.json)
+			"type": "actionscript",
+			"debug": true,
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
+			"problemMatcher": [],
+			"label": "ActionScript: compile debug - asconfig.json"
+		},
+		{
+			"type": "actionscript",
+			"debug": false,
+			"problemMatcher": [],
+			"label": "ActionScript: compile release - asconfig.json"
+		},
+		{
+			// Compiles release first: debug builds go to the same bin/ swf, and packaging uses whatever is there
+			"label": "Package",
+			"type": "shell",
+			"windows": {
+				"command": ".\\build.bat"
+			},
+			"osx": {
+				"command": "./scripts/package.sh"
+			},
+			// No "Press enter to close..." at the end: the task terminal keeps the output anyway
+			"options": {
+				"env": {
+					"PAUSE_ON_EXIT": "0"
+				}
+			},
+			"dependsOn": "ActionScript: compile release - asconfig.json",
+			"group": "build",
+			"problemMatcher": []
+		}
+	]
+}

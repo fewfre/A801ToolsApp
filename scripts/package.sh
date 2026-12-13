@@ -72,11 +72,6 @@ MAC_SIGN_IDENTITY=""
 # (eval rather than `source <(...)`, which doesn't work in the Mac's bash 3.2)
 eval "$(tr -d '\r' < "$SETUP_FILE")"
 
-# Use FlashDevelop's SDK path if run from FD
-if [ -n "${FD_CUR_SDK:-}" ] && [ -d "$FD_CUR_SDK" ]; then
-	FLEX_SDK="$FD_CUR_SDK"
-fi
-
 [ -n "$FLEX_SDK" ] || fail "FLEX_SDK is not set in $SETUP_FILE"
 [ -d "$FLEX_SDK/bin" ] || fail "Incorrect SDK path in $SETUP_FILE - looking for: $FLEX_SDK/bin"
 
@@ -148,6 +143,14 @@ package_targets() {
 	local air_file="$AIR_PATH/$AIR_NAME.air"
 	[ -f "$APP_SWF" ] || fail "$APP_SWF not found - compile the project first"
 
+	# Everything in $APP_DIR except a copy of the descriptor: the VS Code AS3 extension writes one next to the swf
+	# when it compiles, and it would otherwise be packed in as a stray file
+	local app_files=() entry
+	for entry in "$APP_DIR"/*; do
+		entry="${entry##*/}"
+		[ "$entry" = "${APP_XML##*/}" ] || app_files+=("$entry")
+	done
+
 	# Quick dmg checks before anything is built
 	if [ "$do_dmg" = "1" ]; then
 		[ "$IS_MAC" = "1" ] || fail "The dmg target only works on a Mac"
@@ -166,7 +169,7 @@ package_targets() {
 	if [ "$do_air" = "1" ]; then
 		echo
 		echo "Packaging $air_file using certificate $CERT_FILE..."
-		"$ADT" -package -tsa none "${signing_args[@]}" "$air_file" "$APP_XML" -C "$APP_DIR" .
+		"$ADT" -package -tsa none "${signing_args[@]}" "$air_file" "$APP_XML" -C "$APP_DIR" "${app_files[@]}"
 	fi
 
 	if [ "$do_bundle" = "1" ]; then
@@ -177,7 +180,7 @@ package_targets() {
 		rm -rf "${BUNDLE_PATH:?}"
 		# Built from the app files rather than the .air: AIR SDK 51.5.1 crashes bundling an .air
 		# on Windows (NullPointerException in WinBundlePackager)
-		"$ADT" -package -tsa none "${signing_args[@]}" -target bundle "$BUNDLE_PATH" "$APP_XML" -C "$APP_DIR" .
+		"$ADT" -package -tsa none "${signing_args[@]}" -target bundle "$BUNDLE_PATH" "$APP_XML" -C "$APP_DIR" "${app_files[@]}"
 	fi
 
 	if [ "$do_apk" = "1" ]; then

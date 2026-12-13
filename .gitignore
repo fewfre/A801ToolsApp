@@ -1,8 +1,12 @@
-.vscode
+# Shared build / debug setup is committed; settings.json (local SDK paths) isn't
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
 bin/*.swf
+# Copy of application.xml the VS Code AS3 extension writes next to the swf when compiling
+bin/application.xml
 scripts/setup.local.sh
 air/
-obj/
 TODO.md
 # Signing keys and local SDKs - never commit
 *.p12
