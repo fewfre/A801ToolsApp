@@ -331,7 +331,6 @@ package
 		
 		private function _getCacheBreak(pTries:Number=0) : String {
 			// Unique on every launch and every retry, so a new tools.swf is picked up right away
-			// (same aim as the no-cache header / param in _attemptLoad)
 			return new Date().time + "-" + pTries;
 		}
 		

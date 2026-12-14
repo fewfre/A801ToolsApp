@@ -105,6 +105,12 @@ require_pass() {
 		echo
 		[ -n "$CERT_PASS" ] || fail "No certificate password given"
 	fi
+	# On Windows adt.bat hands the password to cmd.exe, which changes or splits it at these characters
+	# (e.g. "ab^cd" becomes "abcd", and "ab&cd" becomes "ab" and runs "cd" as a separate command),
+	# and Git Bash rewrites one starting with / as a path ("/abc" becomes "C:/Program Files/Git/abc")
+	if [ "$IS_WINDOWS" = "1" ] && { [[ "$CERT_PASS" == *[\^\&\|\<\>%\"]* ]] || [[ "$CERT_PASS" == /* ]]; }; then
+		fail "On Windows the certificate password can't start with / or contain any of these characters: ^ & | < > % \""
+	fi
 }
 
 ########################################
@@ -180,10 +186,12 @@ package_targets() {
 	fi
 
 	if [ "$do_apk" = "1" ]; then
-		# Same files as the .air, picked explicitly so bin/'s readme files stay out of the apk
+		# Only the swf and its icons: unlike the .air and bundle, bin/'s Windows readme files are left out.
+		# 64-bit (armv8): without -arch adt builds 32-bit only, which newer 64-bit-only phones can't install
+		# (adt can't put both in one apk: it refuses -arch all and comma lists for an apk)
 		echo
 		echo "Packaging $AIR_PATH/$AIR_NAME.apk..."
-		"$ADT" -package -target apk "${signing_args[@]}" "$AIR_PATH/$AIR_NAME.apk" "$APP_XML" -C "$APP_DIR" "${APP_SWF##*/}" meta
+		"$ADT" -package -target apk -arch armv8 "${signing_args[@]}" "$AIR_PATH/$AIR_NAME.apk" "$APP_XML" -C "$APP_DIR" "${APP_SWF##*/}" meta
 	fi
 
 	# Last, so a Mac-only signing problem can't stop the other targets from being built

@@ -4,6 +4,7 @@
 	- Mac now has a built-in feature for creating the `.dmg` instead of it being manual
 	- updated to AIR SDK 51.5.1
 	- the `.air` package now needs AIR runtime 51.5 or newer (the native bundles and `.apk` include their own runtime)
+	- the `.apk` is now 64-bit only, so phones running a 32-bit Android can't install it
 - swf building step is now done through VSCode instead of FlashDevelop
 - swf now keeps trying to reload continuously, instead of stopping after 11 tries
 - swf is now cached as a local file when it successfully loads, so it can be used when having connection issues, or when an actual load error happens, and a button pops up offering to use the cached version
