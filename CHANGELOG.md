@@ -6,7 +6,8 @@
 	- the `.air` package now needs AIR runtime 51.5 or newer (the native bundles and `.apk` include their own runtime)
 - swf building step is now done through VSCode instead of FlashDevelop
 - swf now keeps trying to reload continuously, instead of stopping after 11 tries
-- swf is now cached as a local file when it successfully loads, so it can be used when having connection issues / offline, or when an actual load error happens, and a button pops up offering to use the cached version
+- swf is now cached as a local file when it successfully loads, so it can be used when having connection issues, or when an actual load error happens, and a button pops up offering to use the cached version
+	- only the launcher is cached - tools are still downloaded from the server when opened, so they won't load while fully offline
 - A download that stops responding now fails and gets retried instead of hanging
 - Removed the "forced load" attempt
 - Error messages wrap and are centered instead of running off the screen, and include the HTTP status when there is one

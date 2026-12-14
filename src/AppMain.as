@@ -1,17 +1,17 @@
 package
 {
+	import ext.ParentAppSystem;
+
 	import flash.display.*;
 	import flash.events.*;
 	import flash.net.*;
 	import flash.system.*;
-	import flash.utils.*;
-	
 	import flash.text.TextField;
-	import flash.text.TextFormat;
 	import flash.text.TextFieldAutoSize;
+	import flash.text.TextFormat;
 	import flash.text.TextFormatAlign;
-	
-	import ext.ParentAppSystem;
+	import flash.utils.*;
+
 	import toolsapp.LoaderDisplay;
 	import toolsapp.SwfCache;
 
@@ -100,10 +100,10 @@ package
 			// Events from an attempt that was cancelled (switched to the saved copy) are ignored too.
 			var tHandled:Boolean = false;
 			try {
-				var swfLoader:URLLoader = _urlLoader = new URLLoader();
-				swfLoader.dataFormat = "binary";//URLLoaderDataFormat.BINARY;
-				swfLoader.addEventListener(Event.COMPLETE, function(e:Event):void{
-					if(tHandled || swfLoader != _urlLoader) return;
+				var tSwfLoader:URLLoader = _urlLoader = new URLLoader();
+				tSwfLoader.dataFormat = "binary";//URLLoaderDataFormat.BINARY;
+				tSwfLoader.addEventListener(Event.COMPLETE, function(e:Event):void{
+					if(tHandled || tSwfLoader != _urlLoader) return;
 					tHandled = true;
 					_urlLoader = null;
 					_onLoadComplete(e, pTries);
@@ -114,7 +114,7 @@ package
 				var tHttpStatus:int = -1;
 				// A text response (e.g. a captive portal's login page, or an error page) can't be the SWF
 				var tHasTextResponse:Boolean = false;
-				swfLoader.addEventListener(HTTPStatusEvent.HTTP_RESPONSE_STATUS, function(e:HTTPStatusEvent):void{
+				tSwfLoader.addEventListener(HTTPStatusEvent.HTTP_RESPONSE_STATUS, function(e:HTTPStatusEvent):void{
 					tHttpStatus = e.status;
 					tHasTextResponse = false;
 					for each(var tHeader:URLRequestHeader in e.responseHeaders) {
@@ -124,38 +124,39 @@ package
 				// A download that's arriving beats an old copy, so the saved copy button isn't offered while one is
 				// (if it then fails, _retryLoad shows the button again). Error responses (4xx/5xx) and text pages are skipped,
 				// since their body arrives as progress too and the button would flicker on every attempt.
-				swfLoader.addEventListener(ProgressEvent.PROGRESS, function(e:ProgressEvent):void{
-					if(swfLoader == _urlLoader && swfLoader.bytesLoaded > 0 && tHttpStatus < 400 && !tHasTextResponse) _hideSavedCopyButton();
+				tSwfLoader.addEventListener(ProgressEvent.PROGRESS, function(e:ProgressEvent):void{
+					if(tSwfLoader == _urlLoader && tSwfLoader.bytesLoaded > 0 && tHttpStatus < 400 && !tHasTextResponse) _hideSavedCopyButton();
 				});
 				// IOErrorEvent and SecurityErrorEvent both extend ErrorEvent, so one handler covers both
 				var tOnError:Function = function(e:ErrorEvent):void{
-					if(tHandled || swfLoader != _urlLoader) return;
+					if(tHandled || tSwfLoader != _urlLoader) return;
 					tHandled = true;
 					_urlLoader = null;
 					var tMessage:String = "(_attemptLoad)["+e.type+":"+e.errorID+"] "+e.text;
 					if(tHttpStatus != -1) tMessage += "\nHTTP status: "+tHttpStatus;
-					if(pTries > 0) tMessage += "\nRetries: "+pTries;
 					_retryLoad(tMessage, pTries);
 				};
-				swfLoader.addEventListener(IOErrorEvent.IO_ERROR, tOnError);
-				swfLoader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, tOnError);
+				tSwfLoader.addEventListener(IOErrorEvent.IO_ERROR, tOnError);
+				tSwfLoader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, tOnError);
 				var tRequest:URLRequest = new URLRequest(URL + "?d=" + _getCacheBreak(pTries));
-				tRequest.data = new URLVariables("cache=no+cache");
-				tRequest.requestHeaders.push(new URLRequestHeader("pragma", "no-cache"));
+				// Every URL is unique (see _getCacheBreak), so a copy in the OS's HTTP cache would never be reused - don't store one
+				tRequest.useCache = false;
+				tRequest.cacheResponse = false;
 				// Without this a server that never answers keeps the attempt open (no failure, so no retry or fallback) for the OS timeout
 				tRequest.idleTimeout = REQUEST_IDLE_TIMEOUT_MS;
-				swfLoader.load(tRequest);
+				tSwfLoader.load(tRequest);
 			}
 			catch(err) {
 				// load() can also throw (e.g. a SecurityError) instead of dispatching an event
 				if(tHandled) return;
 				tHandled = true;
 				_urlLoader = null;
-				_retryLoad("(_attemptLoad)["+err.name+":"+err.errorID+"] "+err.message+"\nRetries: "+pTries, pTries);
+				_retryLoad("(_attemptLoad)["+err.name+":"+err.errorID+"] "+err.message, pTries);
 			}
 		}
 
 		private function _retryLoad(pMessage:String, pTries:Number) : void {
+			if(pTries > 0) pMessage += "\nRetries: "+pTries;
 			_lastLoadError = pMessage;
 			_displayErrorMessage(pMessage);
 			if(_swfCache.available) {
@@ -172,21 +173,21 @@ package
 		}
 
 		private function _onLoadComplete(e:Event, pTries:Number) : void {
-			var logs:Array = [];
+			var tLogs:Array = [];
 			var tBytes:ByteArray;
 			try {
 				// Setup loader
-				logs.push('[a]');
-				var loadedUrlLoader:URLLoader = URLLoader(e.currentTarget);
-				logs.push('[b:'+Number(!!loadedUrlLoader)+']');
-				logs.push('[c:'+loadedUrlLoader.dataFormat+', '+loadedUrlLoader.bytesLoaded+'/'+loadedUrlLoader.bytesTotal+']');
-				tBytes = loadedUrlLoader.data as ByteArray;
+				tLogs.push('[a]');
+				var tLoadedUrlLoader:URLLoader = URLLoader(e.currentTarget);
+				tLogs.push('[b:'+Number(!!tLoadedUrlLoader)+']');
+				tLogs.push('[c:'+tLoadedUrlLoader.dataFormat+', '+tLoadedUrlLoader.bytesLoaded+'/'+tLoadedUrlLoader.bytesTotal+']');
+				tBytes = tLoadedUrlLoader.data as ByteArray;
 			}
 			catch(err) {
-				_onSwfLoadFailed("(_onLoadComplete)["+err.name+":"+err.errorID+"] - "+err.message+JSON.stringify(logs), pTries);
+				_onSwfLoadFailed("(_onLoadComplete)["+err.name+":"+err.errorID+"] - "+err.message+JSON.stringify(tLogs), pTries);
 				return;
 			}
-			_loadSwfBytes(tBytes, pTries, logs, true);
+			_loadSwfBytes(tBytes, pTries, tLogs, true);
 		}
 
 		// Loads the tools SWF (downloaded or the saved copy) and adds it to the stage
@@ -243,7 +244,7 @@ package
 			try {
 				// Catches error pages (e.g. a captive portal's HTML) and empty downloads
 				if(!_isSwf(pBytes)) {
-					tFail("(_loadSwfBytes) "+(_loadingFromCache ? "Saved copy" : "Downloaded file")+" isn't a SWF ("+(pBytes ? pBytes.length : 0)+" bytes)");
+					tFail("(_loadSwfBytes) File isn't a SWF ("+(pBytes ? pBytes.length : 0)+" bytes)");
 					return;
 				}
 
@@ -284,7 +285,7 @@ package
 				_swfCache.markUnusable();
 				tMessage = "(saved copy) " + tMessage;
 			}
-			_retryLoad(tMessage+"\nRetries: "+pTries, pTries);
+			_retryLoad(tMessage, pTries);
 		}
 
 		////////////////////////////////////
@@ -301,7 +302,7 @@ package
 			if(!tBytes) {
 				// Only skipped for this run, not deleted - a failed read may not last (e.g. antivirus scanning the file)
 				_swfCache.skipThisRun();
-				_retryLoad("(_loadCachedSwf) Couldn't read the saved copy - trying the server again\nRetries: "+pTries, pTries);
+				_retryLoad("(_loadCachedSwf) Couldn't read the saved copy - trying the server again", pTries);
 				return;
 			}
 			_loadingFromCache = true;

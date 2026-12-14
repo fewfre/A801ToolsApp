@@ -37,7 +37,8 @@
 					<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
 					<supports-screens android:normalScreens="true"/>
 					<uses-feature android:required="false" android:name="android.hardware.touchscreen.multitouch"/>
-					<application android:enabled="true">
+					<!-- usesCleartextTraffic: tools.swf is loaded over plain http on purpose, which Android 9+ blocks otherwise -->
+					<application android:enabled="true" android:usesCleartextTraffic="true">
 						<activity android:excludeFromRecents="false">
 							<intent-filter>
 						<action android:name="android.intent.action.MAIN"/>
