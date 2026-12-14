@@ -30,9 +30,6 @@ package toolsapp
 			tTxt.x = pX - (tTxt.textWidth * 0.5);
 			tTxt.y = pY + tGear.height*0.5 + 10;
 			
-			tGear = null;
-			tTxt = null;
-			
 			addEventListener(Event.ENTER_FRAME, _update);
 		}
 		
@@ -42,9 +39,7 @@ package toolsapp
 		
 		private function _update(e:Event) : void {
 			var dt : Number = 0.012;
-			if(_loadingSpinner != null) {
-				_loadingSpinner.rotation += 360 * dt;
-			}
+			_loadingSpinner.rotation += 360 * dt;
 		}
 	}
 }

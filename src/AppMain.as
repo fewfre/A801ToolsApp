@@ -34,9 +34,6 @@ package
 		private static const SAVED_COPY_BUTTON_DELAY_MS : int = 5000;
 		// A download that receives nothing for this long fails (and gets retried) instead of hanging
 		private static const REQUEST_IDLE_TIMEOUT_MS : Number = 20000;
-		// A downloaded SWF is only saved if it runs this long after loading without an uncaught error - or less, if it opens a tool
-		// first (from then on errors may be the tool's, so the check ends there; see tOnAdded in _loadSwfBytes)
-		private static const SAVE_AFTER_STARTUP_MS : int = 5000;
 
 		// Storage
 		private var _loader:Loader;
@@ -96,17 +93,17 @@ package
 
 		private function _attemptLoad(pTries:Number=0) : void {
 			_tries = pTries;
-			// Only the first COMPLETE, error event or thrown error of this attempt counts, so it can't start two retries / loads.
-			// Events from an attempt that was cancelled (switched to the saved copy) are ignored too.
-			var tHandled:Boolean = false;
+			// An attempt is only handled while it's still _urlLoader, and handling it clears _urlLoader - so only the first
+			// COMPLETE, error event or thrown error counts (it can't start two retries / loads), and events from an attempt
+			// that was cancelled (switched to the saved copy) are ignored
+			var tSwfLoader:URLLoader;
 			try {
-				var tSwfLoader:URLLoader = _urlLoader = new URLLoader();
+				tSwfLoader = _urlLoader = new URLLoader();
 				tSwfLoader.dataFormat = "binary";//URLLoaderDataFormat.BINARY;
 				tSwfLoader.addEventListener(Event.COMPLETE, function(e:Event):void{
-					if(tHandled || tSwfLoader != _urlLoader) return;
-					tHandled = true;
+					if(tSwfLoader != _urlLoader) return;
 					_urlLoader = null;
-					_onLoadComplete(e, pTries);
+					_loadSwfBytes(tSwfLoader.data as ByteArray, true);
 				});
 				// The server's HTTP status, shown with the error (stays -1 if no response arrived, e.g. no connection).
 				// Listening for this was also reported to stop random #2032 errors on Android (AIR 3.x era) -
@@ -129,12 +126,11 @@ package
 				});
 				// IOErrorEvent and SecurityErrorEvent both extend ErrorEvent, so one handler covers both
 				var tOnError:Function = function(e:ErrorEvent):void{
-					if(tHandled || tSwfLoader != _urlLoader) return;
-					tHandled = true;
+					if(tSwfLoader != _urlLoader) return;
 					_urlLoader = null;
 					var tMessage:String = "(_attemptLoad)["+e.type+":"+e.errorID+"] "+e.text;
 					if(tHttpStatus != -1) tMessage += "\nHTTP status: "+tHttpStatus;
-					_retryLoad(tMessage, pTries);
+					_retryLoad(tMessage);
 				};
 				tSwfLoader.addEventListener(IOErrorEvent.IO_ERROR, tOnError);
 				tSwfLoader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, tOnError);
@@ -148,86 +144,43 @@ package
 			}
 			catch(err) {
 				// load() can also throw (e.g. a SecurityError) instead of dispatching an event
-				if(tHandled) return;
-				tHandled = true;
+				if(tSwfLoader != _urlLoader) return;
 				_urlLoader = null;
-				_retryLoad("(_attemptLoad)["+err.name+":"+err.errorID+"] "+err.message, pTries);
+				_retryLoad("(_attemptLoad)["+err.name+":"+err.errorID+"] "+err.message);
 			}
 		}
 
-		private function _retryLoad(pMessage:String, pTries:Number) : void {
-			if(pTries > 0) pMessage += "\nRetries: "+pTries;
+		private function _retryLoad(pMessage:String) : void {
+			if(_tries > 0) pMessage += "\nRetries: "+_tries;
 			_lastLoadError = pMessage;
 			_displayErrorMessage(pMessage);
 			if(_swfCache.available) {
 				// Give the server a fair chance first, then fall back to the saved copy on its own
 				if(getTimer() - _loadStartTime >= CACHE_AUTO_FALLBACK_MS) {
-					_loadCachedSwf(pTries);
+					_loadCachedSwf();
 					return;
 				}
 				// ...or let the user skip the wait
 				_showSavedCopyButton();
 			}
 			// Never stop retrying, but slow down once the first round of attempts has failed
-			_retryTimeout = setTimeout(_attemptLoad, pTries < 10 ? 1000 : 5000, pTries+1);
-		}
-
-		private function _onLoadComplete(e:Event, pTries:Number) : void {
-			var tLogs:Array = [];
-			var tBytes:ByteArray;
-			try {
-				// Setup loader
-				tLogs.push('[a]');
-				var tLoadedUrlLoader:URLLoader = URLLoader(e.currentTarget);
-				tLogs.push('[b:'+Number(!!tLoadedUrlLoader)+']');
-				tLogs.push('[c:'+tLoadedUrlLoader.dataFormat+', '+tLoadedUrlLoader.bytesLoaded+'/'+tLoadedUrlLoader.bytesTotal+']');
-				tBytes = tLoadedUrlLoader.data as ByteArray;
-			}
-			catch(err) {
-				_onSwfLoadFailed("(_onLoadComplete)["+err.name+":"+err.errorID+"] - "+err.message+JSON.stringify(tLogs), pTries);
-				return;
-			}
-			_loadSwfBytes(tBytes, pTries, tLogs, true);
+			_retryTimeout = setTimeout(_attemptLoad, _tries < 10 ? 1000 : 5000, _tries+1);
 		}
 
 		// Loads the tools SWF (downloaded or the saved copy) and adds it to the stage
-		// pSaveOnSuccess: save these bytes as the saved copy if the SWF runs for a bit without errors
-		private function _loadSwfBytes(pBytes:ByteArray, pTries:Number, pLogs:Array, pSaveOnSuccess:Boolean) : void {
+		// pSaveOnSuccess: save these bytes as the saved copy once the SWF has loaded
+		private function _loadSwfBytes(pBytes:ByteArray, pSaveOnSuccess:Boolean) : void {
 			// Only the first failure of this load counts (e.g. loadBytes throwing and then also dispatching IO_ERROR),
 			// so it can't start two retries
 			var tFailed:Boolean = false;
 			var tFail:Function = function(pMessage:String):void{
 				if(tFailed) return;
 				tFailed = true;
-				_onSwfLoadFailed(pMessage, pTries);
+				_onSwfLoadFailed(pMessage);
 			};
-			// A SWF that throws while starting up (in its constructor, or soon after on a frame / timer) still reaches COMPLETE,
-			// but shouldn't be saved - watched until SAVE_AFTER_STARTUP_MS after COMPLETE, or until it opens a tool (tOnAdded)
-			var tStartupError:Boolean = false;
 			var tLoader:Loader;
 			var tOnIoError:Function = function(e:IOErrorEvent):void{
 				setTimeout(tFail, 0, "(_loadSwfBytes)["+e.type+":"+e.errorID+"] "+e.text);
-			};
-			var tOnUncaughtError:Function = function(e:UncaughtErrorEvent):void{
-				tStartupError = true;
-			};
-			// Errors from tools the loaded SWF opens bubble up to tLoader too, and would count as it being broken - so the
-			// check ends once it adds a Loader (opening a tool). The launcher adds it right after loadBytes, before the tool runs.
-			var tOnAdded:Function = function(e:Event):void{
-				if(e.target is Loader && e.target != tLoader) tFinishStartup();
-			};
-			// Done watching for startup errors - removing the listeners (and clearing pBytes) lets the SWF bytes be freed,
-			// since the listeners would otherwise keep them alive for the whole session
-			var tStartupFinished:Boolean = false;
-			var tFinishStartupTimeout:uint;
-			var tFinishStartup:Function = function():void{
-				if(tStartupFinished) return;
-				tStartupFinished = true;
-				clearTimeout(tFinishStartupTimeout);
-				tLoader.removeEventListener(Event.ADDED, tOnAdded);
-				tLoader.uncaughtErrorEvents.removeEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR, tOnUncaughtError);
-				if(pSaveOnSuccess && !tStartupError) _swfCache.save(pBytes);
-				pBytes = null;
 			};
 			// Only hide the loading screen once the SWF has actually loaded, so a failure can still retry
 			var tOnComplete:Function = function(e:Event):void{
@@ -235,9 +188,7 @@ package
 				tLoader.contentLoaderInfo.removeEventListener(Event.COMPLETE, tOnComplete);
 				_removeLoadingUI();
 				if(_loadingFromCache) _showSavedCopyNotice();
-				// Saving waits a little, so errors from just after startup count too
-				if(pSaveOnSuccess) tFinishStartupTimeout = setTimeout(tFinishStartup, SAVE_AFTER_STARTUP_MS);
-				else tFinishStartup();
+				if(pSaveOnSuccess) _swfCache.save(pBytes);
 			};
 			// A SWF is now loading, so there's nothing to switch to - _retryLoad shows the button again if this fails
 			_hideSavedCopyButton();
@@ -253,26 +204,20 @@ package
 				// swfFromCache: lets the loaded SWF know it may be out of date / the server may be unreachable
 				ctx.parameters = { swfUrlBase:URL_BASE, swfFromCache:String(_loadingFromCache) };
 
-				pLogs.push('[d]');
 				// Add SWF to stage
 				tLoader = _loader = new Loader();
 				tLoader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, tOnIoError);
 				tLoader.contentLoaderInfo.addEventListener(Event.COMPLETE, tOnComplete);
-				tLoader.uncaughtErrorEvents.addEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR, tOnUncaughtError);
-				tLoader.addEventListener(Event.ADDED, tOnAdded);
-				pLogs.push('[e]');
 				_loader.loadBytes(pBytes, ctx);
-				pLogs.push('[f]');
 				// Added right away (not on COMPLETE) so the loaded SWF already has a stage when its constructor runs
 				addChild(_loader);
-				pLogs.push('[g]');
 			}
 			catch(err) {
-				tFail("(_loadSwfBytes)["+err.name+":"+err.errorID+"] - "+err.message+JSON.stringify(pLogs));
+				tFail("(_loadSwfBytes)["+err.name+":"+err.errorID+"] - "+err.message);
 			}
 		}
 
-		private function _onSwfLoadFailed(pMessage:String, pTries:Number) : void {
+		private function _onSwfLoadFailed(pMessage:String) : void {
 			if(_loader) {
 				if(_loader.parent) removeChild(_loader);
 				_loader.unloadAndStop();
@@ -285,29 +230,26 @@ package
 				_swfCache.markUnusable();
 				tMessage = "(saved copy) " + tMessage;
 			}
-			_retryLoad(tMessage, pTries);
+			_retryLoad(tMessage);
 		}
 
 		////////////////////////////////////
 		// Saved Copy (offline fallback)
 		////////////////////////////////////
 
-		private function _loadCachedSwf(pTries:Number) : void {
-			// A SWF is already loading (e.g. the download finished just as the button was pressed) - let it finish
-			if(_loader) return;
+		private function _loadCachedSwf() : void {
 			_cancelNetworkLoad();
 			_hideSavedCopyButton();
 
 			var tBytes:ByteArray = _swfCache.read();
 			if(!tBytes) {
-				// Only skipped for this run, not deleted - a failed read may not last (e.g. antivirus scanning the file)
-				_swfCache.skipThisRun();
-				_retryLoad("(_loadCachedSwf) Couldn't read the saved copy - trying the server again", pTries);
+				_swfCache.markUnusable();
+				_retryLoad("(_loadCachedSwf) Couldn't read the saved copy - trying the server again");
 				return;
 			}
 			_loadingFromCache = true;
 			_displayErrorMessage("Using the copy saved last time instead of the server");
-			_loadSwfBytes(tBytes, pTries, [], false);
+			_loadSwfBytes(tBytes, false);
 		}
 
 		// Shown over the saved copy once it's loaded, so users know it may be out of date, and reports still have the server's error
@@ -374,7 +316,7 @@ package
 			tButton.mouseChildren = false;
 			tButton.x = (stage.stageWidth - tButton.width) * 0.5;
 			tButton.y = stage.stageHeight - tButton.height - 20;
-			tButton.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void{ _loadCachedSwf(_tries); });
+			tButton.addEventListener(MouseEvent.CLICK, function(e:MouseEvent):void{ _loadCachedSwf(); });
 		}
 
 		private function _hideSavedCopyButton() : void {
@@ -415,7 +357,6 @@ package
 				txt.autoSize = TextFieldAutoSize.LEFT;
 				txt.x = 20;
 				txt.y = 20;
-				txt = null;
 			}
 			_errorMessage.text = pMessage;
 		}
