@@ -3,7 +3,6 @@
 # APP_SWF, SETUP_FILE, MAC_SIGN_IDENTITY).
 #
 # Signs the .app bundle and wraps it in a .dmg with a drag-to-Applications layout.
-# Steps come from the old manual air/_MAC/package-app.sh.
 
 DMG_BACKGROUND="scripts/mac/background.png"
 

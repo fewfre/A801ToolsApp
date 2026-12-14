@@ -21,12 +21,14 @@
 		{
 			// Compiles release first: debug builds go to the same bin/ swf, and packaging uses whatever is there
 			"label": "Package",
-			"type": "shell",
+			// A process task, so it doesn't depend on which shell is the default terminal
+			// (Git Bash would read `.\build.bat` as `.build.bat`)
+			"type": "process",
+			// Mac (and any other non-Windows OS); Windows overrides it below
+			"command": "./scripts/package.sh",
 			"windows": {
-				"command": ".\\build.bat"
-			},
-			"osx": {
-				"command": "./scripts/package.sh"
+				"command": "cmd.exe",
+				"args": ["/d", "/c", "build.bat"]
 			},
 			// No "Press enter to close..." at the end: the task terminal keeps the output anyway
 			"options": {

@@ -2,11 +2,10 @@
 # Build / package script for Windows (Git Bash) and Mac.
 #
 # Usage:
-#   scripts/package.sh [package] [air] [bundle] [apk] [dmg]
+#   scripts/package.sh [package [air] [bundle] [apk] [dmg]]
 #                                                       Package (default: air, bundle and apk on Windows;
 #                                                       air, bundle and dmg on a Mac, the dmg once
 #                                                       MAC_SIGN_IDENTITY is set)
-#   scripts/package.sh run                              Run the app with the AIR Debug Launcher
 #   scripts/package.sh cert                             Create a new self-signed certificate
 #
 # Machine-specific values (SDK path, cert, password) live in scripts/setup.local.sh,
@@ -35,13 +34,17 @@ fail() {
 	echo >&2
 	echo "ERROR: $*" >&2
 	echo >&2
-	pause_if_needed
 	exit 1
 }
 
-# Any command that fails (including adt) stops the script here
-# (names the file too, since the dmg steps live in scripts/mac/dmg.sh)
-trap 'echo >&2; echo "FAILED (${BASH_SOURCE[0]:-$0} line $LINENO)." >&2; pause_if_needed' ERR
+# Any command that fails (including adt) stops the script here. Shows the command as written in
+# the script, so variables like the password aren't expanded. The line can point at the start of
+# the function on macOS's bash 3.2, so the command is the more reliable part.
+trap 'echo >&2; echo "FAILED (${BASH_SOURCE[0]##*/} line $LINENO): $BASH_COMMAND" >&2' ERR
+
+# Pause on every failed exit, including errors that skip the ERR trap (like an unset variable),
+# but not after Ctrl+C (exit status 130), which is already a deliberate stop
+trap 'exit_status=$?; if [ "$exit_status" -ne 0 ] && [ "$exit_status" -ne 130 ]; then pause_if_needed; fi' EXIT
 
 ########################################
 # Project config (same on every machine)
@@ -84,10 +87,8 @@ esac
 
 if [ "$IS_WINDOWS" = "1" ]; then
 	ADT="$FLEX_SDK/bin/adt.bat"
-	ADL="$FLEX_SDK/bin/adl.exe"
 else
 	ADT="$FLEX_SDK/bin/adt"
-	ADL="$FLEX_SDK/bin/adl"
 fi
 
 BUNDLE_PATH="$AIR_PATH/$AIR_NAME"
@@ -96,11 +97,6 @@ if [ "$IS_MAC" = "1" ]; then
 	BUNDLE_PATH="$AIR_PATH/$AIR_NAME.app"
 fi
 [ -f "$ADT" ] || fail "adt not found at: $ADT"
-if [ "$IS_WINDOWS" = "0" ]; then
-	# SDK zips extracted on Mac often lose the executable bit
-	[ -x "$ADT" ] || chmod +x "$ADT"
-	if [ -f "$ADL" ] && [ ! -x "$ADL" ]; then chmod +x "$ADL"; fi
-fi
 
 # Ask for the password once, if it isn't stored in the setup file
 require_pass() {
@@ -199,13 +195,6 @@ package_targets() {
 	echo "Done."
 }
 
-run_app() {
-	[ -f "$ADL" ] || fail "adl not found at: $ADL"
-	echo
-	echo "Starting AIR Debug Launcher..."
-	"$ADL" "$APP_XML" "$APP_DIR"
-}
-
 create_cert() {
 	[ -n "$CERT_FILE" ] || fail "CERT_FILE is not set in $SETUP_FILE"
 	# Never overwrite the publishing cert - apps signed with it couldn't be updated anymore
@@ -228,10 +217,8 @@ if [ "$#" -gt 0 ]; then shift; fi
 
 case "$cmd" in
 	package) package_targets "$@" ;;
-	# No pause after a normal run - failures still pause through the ERR trap / fail
-	run) run_app; exit 0 ;;
 	cert) create_cert ;;
-	*) fail "Unknown command: $cmd (expected package, run or cert)" ;;
+	*) fail "Unknown command: $cmd (expected package or cert)" ;;
 esac
 
 pause_if_needed

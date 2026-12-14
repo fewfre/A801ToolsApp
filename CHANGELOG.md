@@ -1,5 +1,5 @@
 ## V1.2 - 13 Dec 2026
-- Packaging script rewritten to be a single script for all platforms (currently windows and mac) - lots of AI help with this especially
+- Packaging script rewritten to be a single script for all platforms (currently windows and mac) - tremendous amount of AI help with this
 	- `build.bat` still exists on root for windows, but non-windows users should run `scripts/package.sh` directly
 	- Mac now has a built-in feature for creating the `.dmg` instead of it being manual
 	- updated to AIR SDK 51.5.1
